@@ -1,0 +1,32 @@
+<resources>
+    <string name="app_name">Nimba StockPro</string>
+    <string name="app_subtitle">Gestion commerciale et stocks multi-boutiques</string>
+    <string name="nav_home">Accueil</string>
+    <string name="nav_products">Produits</string>
+    <string name="nav_sales">Ventes</string>
+    <string name="nav_alerts">Alertes</string>
+    <string name="nav_more">Plus</string>
+    <string name="nav_transfers">Transferts</string>
+    <string name="nav_suppliers">Fournisseurs</string>
+    <string name="nav_expenses">Dépenses</string>
+    <string name="nav_employees">Employés</string>
+    <string name="nav_inventory">Inventaire</string>
+    <string name="nav_reports">Rapports</string>
+    <string name="nav_customers">Crédits</string>
+    <string name="nav_settings">Paramètres</string>
+    <string name="sign_in_google">Continuer avec Google</string>
+    <string name="sign_out">Se déconnecter</string>
+    <string name="shop_all">Toutes</string>
+    <string name="shop_1_default">Boutique 1</string>
+    <string name="shop_2_default">Boutique 2</string>
+    <string name="action_save">Enregistrer</string>
+    <string name="action_cancel">Annuler</string>
+    <string name="action_validate">Valider</string>
+    <string name="action_close">Fermer</string>
+    <string name="action_scan">Scanner</string>
+    <string name="action_export_pdf">Exporter PDF</string>
+    <string name="action_export_excel">Exporter Excel</string>
+    <string name="camera_permission_needed">L\'autorisation caméra est nécessaire pour scanner les codes-barres.</string>
+    <string name="offline_indicator">Mode hors ligne — synchronisation en attente</string>
+    <string name="online_indicator">Synchronisé</string>
+</resources>

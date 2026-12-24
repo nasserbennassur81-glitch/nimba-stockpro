@@ -1,0 +1,6 @@
+{
+  "name": "Nimba StockPro",
+  "description": "Application professionnelle de gestion commerciale et de stocks multi-boutiques en français avec suivi des ventes, inventaires, fournisseurs, employés, dépenses et alertes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

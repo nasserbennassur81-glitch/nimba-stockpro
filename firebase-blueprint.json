@@ -1,0 +1,334 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil utilisateur et rattachement à l'organisation Nimba StockPro",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID Firebase de l'utilisateur" },
+        "email": { "type": "string", "description": "Adresse email Google" },
+        "displayName": { "type": "string", "description": "Nom affiché" },
+        "orgId": { "type": "string", "description": "ID de l'organisation (UID propriétaire)" },
+        "role": { "type": "string", "enum": ["OWNER", "EMPLOYEE"], "description": "Rôle utilisateur" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Horodatage serveur (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Horodatage serveur (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "email", "displayName", "orgId", "role", "createdAt", "updatedAt"]
+    },
+    "Organization": {
+      "title": "Organization",
+      "description": "Espace commercial central regroupant deux boutiques indépendantes",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "businessName": { "type": "string" },
+        "boutique1Name": { "type": "string" },
+        "boutique2Name": { "type": "string" },
+        "currency": { "type": "string", "enum": ["GNF", "XOF", "XAF", "USD", "EUR", "MAD"] },
+        "ownerPinHash": { "type": "string" },
+        "ownerPinSalt": { "type": "string" },
+        "autoLogoutMinutes": { "type": "integer" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "businessName", "boutique1Name", "boutique2Name", "currency", "autoLogoutMinutes", "memberUids", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Fiche produit rattachée à une boutique",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "name": { "type": "string" },
+        "barcode": { "type": "string" },
+        "reference": { "type": "string" },
+        "category": { "type": "string" },
+        "photoUri": { "type": "string" },
+        "purchasePrice": { "type": "number" },
+        "salePrice": { "type": "number" },
+        "minAllowedPrice": { "type": "number" },
+        "quantity": { "type": "integer" },
+        "minStock": { "type": "integer" },
+        "supplierId": { "type": "string" },
+        "supplierName": { "type": "string" },
+        "manufactureDate": { "type": "string" },
+        "expiryDate": { "type": "string" },
+        "boutiqueId": { "type": "string", "enum": ["B1", "B2"] },
+        "createdBy": { "type": "string" },
+        "updatedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "name", "barcode", "reference", "category", "purchasePrice", "salePrice", "minAllowedPrice", "quantity", "minStock", "boutiqueId", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "Transaction de vente avec lignes et contrôle prix minimum",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "receiptNumber": { "type": "string" },
+        "boutiqueId": { "type": "string", "enum": ["B1", "B2"] },
+        "employeeUid": { "type": "string" },
+        "employeeName": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "paymentMethod": { "type": "string", "enum": ["ESPECES", "MOBILE", "PARTIEL", "CREDIT"] },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "creditBalance": { "type": "number" },
+        "totalCost": { "type": "number" },
+        "status": { "type": "string", "enum": ["VALIDEE", "ANNULEE"] },
+        "cancelReason": { "type": "string" },
+        "cancelledBy": { "type": "string" },
+        "items": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "receiptNumber", "boutiqueId", "employeeUid", "employeeName", "paymentMethod", "subtotal", "discount", "totalAmount", "amountPaid", "creditBalance", "totalCost", "status", "items", "createdAt", "updatedAt"]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Compte employé, affectation boutique et permissions",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "linkedUid": { "type": "string" },
+        "boutiqueAccess": { "type": "string", "enum": ["B1", "B2", "BOTH"] },
+        "active": { "type": "boolean" },
+        "canSell": { "type": "boolean" },
+        "canManageProducts": { "type": "boolean" },
+        "canManagePurchases": { "type": "boolean" },
+        "canManageExpenses": { "type": "boolean" },
+        "canDoInventory": { "type": "boolean" },
+        "canViewReports": { "type": "boolean" },
+        "canTransfer": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "name", "email", "phone", "boutiqueAccess", "active", "canSell", "canManageProducts", "canManagePurchases", "canManageExpenses", "canDoInventory", "canViewReports", "canTransfer", "createdAt", "updatedAt"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Fournisseur et solde dettes",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "totalPurchased": { "type": "number" },
+        "totalPaid": { "type": "number" },
+        "debtRemaining": { "type": "number" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "name", "phone", "address", "totalPurchased", "totalPaid", "debtRemaining", "createdAt", "updatedAt"]
+    },
+    "Purchase": {
+      "title": "Purchase",
+      "description": "Achat / entrée de marchandises fournisseur",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "supplierId": { "type": "string" },
+        "supplierName": { "type": "string" },
+        "boutiqueId": { "type": "string", "enum": ["B1", "B2"] },
+        "productId": { "type": "string" },
+        "productName": { "type": "string" },
+        "quantity": { "type": "integer" },
+        "unitCost": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "status": { "type": "string", "enum": ["VALIDEE", "EN_ATTENTE"] },
+        "notes": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "supplierId", "supplierName", "boutiqueId", "productId", "productName", "quantity", "unitCost", "totalAmount", "amountPaid", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Dépense d'exploitation par boutique",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "boutiqueId": { "type": "string", "enum": ["B1", "B2", "ALL"] },
+        "category": { "type": "string", "enum": ["TRANSPORT", "LOYER", "ELECTRICITE", "SALAIRES", "ENTRETIEN", "AUTRES"] },
+        "description": { "type": "string" },
+        "amount": { "type": "number" },
+        "dateLabel": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "boutiqueId", "category", "description", "amount", "dateLabel", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Transfer": {
+      "title": "Transfer",
+      "description": "Transfert de stock entre Boutique 1 et Boutique 2",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "productId": { "type": "string" },
+        "productName": { "type": "string" },
+        "barcode": { "type": "string" },
+        "fromBoutique": { "type": "string", "enum": ["B1", "B2"] },
+        "toBoutique": { "type": "string", "enum": ["B1", "B2"] },
+        "quantity": { "type": "integer" },
+        "status": { "type": "string", "enum": ["EN_ATTENTE", "VALIDEE", "REFUSEE"] },
+        "requestedBy": { "type": "string" },
+        "validatedBy": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "productId", "productName", "fromBoutique", "toBoutique", "quantity", "status", "requestedBy", "createdAt", "updatedAt"]
+    },
+    "InventoryCount": {
+      "title": "InventoryCount",
+      "description": "Relevé d'inventaire physique et écart",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "boutiqueId": { "type": "string", "enum": ["B1", "B2"] },
+        "productId": { "type": "string" },
+        "productName": { "type": "string" },
+        "systemQty": { "type": "integer" },
+        "actualQty": { "type": "integer" },
+        "variance": { "type": "integer" },
+        "adjusted": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "countedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "boutiqueId", "productId", "productName", "systemQty", "actualQty", "variance", "adjusted", "countedBy", "createdAt"]
+    },
+    "CustomerCredit": {
+      "title": "CustomerCredit",
+      "description": "Suivi des crédits clients par boutique",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "boutiqueId": { "type": "string", "enum": ["B1", "B2"] },
+        "totalCredit": { "type": "number" },
+        "totalPaid": { "type": "number" },
+        "balance": { "type": "number" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "name", "phone", "boutiqueId", "totalCredit", "totalPaid", "balance", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Journal immuable de traçabilité des opérations",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "action": { "type": "string" },
+        "entityType": { "type": "string" },
+        "entityId": { "type": "string" },
+        "boutiqueId": { "type": "string" },
+        "userUid": { "type": "string" },
+        "userName": { "type": "string" },
+        "oldValue": { "type": "string" },
+        "newValue": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "action", "entityType", "entityId", "boutiqueId", "userUid", "userName", "details", "createdAt"]
+    },
+    "LoginEntry": {
+      "title": "LoginEntry",
+      "description": "Historique des connexions et déconnexions",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "userUid": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "userName": { "type": "string" },
+        "role": { "type": "string" },
+        "eventType": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "userUid", "userEmail", "userName", "role", "eventType", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil utilisateur et lien organisation"
+    },
+    "/organizations/{orgId}": {
+      "schema": { "$ref": "#/entities/Organization" },
+      "description": "Paramètres globaux de l'entreprise"
+    },
+    "/organizations/{orgId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Catalogue produits par boutique"
+    },
+    "/organizations/{orgId}/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/Sale" },
+      "description": "Historique et reçus des ventes"
+    },
+    "/organizations/{orgId}/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Comptes employés et permissions"
+    },
+    "/organizations/{orgId}/suppliers/{supplierId}": {
+      "schema": { "$ref": "#/entities/Supplier" },
+      "description": "Fournisseurs et dettes"
+    },
+    "/organizations/{orgId}/purchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/Purchase" },
+      "description": "Achats et entrées de stock"
+    },
+    "/organizations/{orgId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Dépenses d'exploitation"
+    },
+    "/organizations/{orgId}/transfers/{transferId}": {
+      "schema": { "$ref": "#/entities/Transfer" },
+      "description": "Transferts de stock inter-boutiques"
+    },
+    "/organizations/{orgId}/inventories/{inventoryId}": {
+      "schema": { "$ref": "#/entities/InventoryCount" },
+      "description": "Inventaires physiques et écarts"
+    },
+    "/organizations/{orgId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/CustomerCredit" },
+      "description": "Comptes de crédit client"
+    },
+    "/organizations/{orgId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Journal immuable d'audit"
+    },
+    "/organizations/{orgId}/loginHistory/{loginId}": {
+      "schema": { "$ref": "#/entities/LoginEntry" },
+      "description": "Historique des connexions"
+    }
+  }
+}

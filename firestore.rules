@@ -1,0 +1,480 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // === GLOBAL HELPERS ===
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isOrgOwner(orgId) {
+      return isSignedIn() && request.auth.uid == orgId;
+    }
+    function isMember(data) {
+      return isSignedIn() && data.memberUids is list && request.auth.uid in data.memberUids;
+    }
+    function isValidMembers(data, orgId) {
+      return data.memberUids is list &&
+             data.memberUids.size() >= 1 &&
+             data.memberUids.size() <= 40 &&
+             orgId in data.memberUids;
+    }
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+    function isBoutique(b) {
+      return b in ['B1', 'B2'];
+    }
+    function isCurrency(c) {
+      return c in ['GNF', 'XOF', 'XAF', 'USD', 'EUR', 'MAD'];
+    }
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // === VALIDATION BLUEPRINTS ===
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+             data.orgId is string && isValidId(data.orgId) &&
+             data.role in ['OWNER', 'EMPLOYEE'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidOrg(data, orgId) {
+      return data.ownerUid == orgId &&
+             data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 120 &&
+             data.boutique1Name is string && data.boutique1Name.size() >= 1 && data.boutique1Name.size() <= 80 &&
+             data.boutique2Name is string && data.boutique2Name.size() >= 1 && data.boutique2Name.size() <= 80 &&
+             isCurrency(data.currency) &&
+             isValidOptionalString(data, 'ownerPinHash', 128) &&
+             isValidOptionalString(data, 'ownerPinSalt', 64) &&
+             data.autoLogoutMinutes is int && data.autoLogoutMinutes >= 0 && data.autoLogoutMinutes <= 240 &&
+             isValidMembers(data, orgId) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidProduct(data, orgId) {
+      return data.ownerUid == orgId &&
+             isValidMembers(data, orgId) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+             data.barcode is string && data.barcode.size() <= 80 &&
+             data.reference is string && data.reference.size() <= 80 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             isValidOptionalString(data, 'photoUri', 500) &&
+             data.purchasePrice is number && data.purchasePrice >= 0 &&
+             data.salePrice is number && data.salePrice >= 0 &&
+             data.minAllowedPrice is number && data.minAllowedPrice >= 0 && data.minAllowedPrice <= data.salePrice &&
+             data.quantity is int && data.quantity >= 0 &&
+             data.minStock is int && data.minStock >= 0 &&
+             isValidOptionalString(data, 'supplierId', 128) &&
+             isValidOptionalString(data, 'supplierName', 120) &&
+             isValidOptionalString(data, 'manufactureDate', 32) &&
+             isValidOptionalString(data, 'expiryDate', 32) &&
+             isBoutique(data.boutiqueId) &&
+             data.createdBy is string && data.createdBy.size() <= 128 &&
+             data.updatedBy is string && data.updatedBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSale(data, orgId) {
+      return data.ownerUid == orgId &&
+             isValidMembers(data, orgId) &&
+             data.receiptNumber is string && data.receiptNumber.size() >= 1 && data.receiptNumber.size() <= 64 &&
+             isBoutique(data.boutiqueId) &&
+             data.employeeUid is string && data.employeeUid.size() <= 128 &&
+             data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 120 &&
+             isValidOptionalString(data, 'customerId', 128) &&
+             isValidOptionalString(data, 'customerName', 120) &&
+             isValidOptionalString(data, 'customerPhone', 40) &&
+             data.paymentMethod in ['ESPECES', 'MOBILE', 'PARTIEL', 'CREDIT'] &&
+             data.subtotal is number && data.subtotal >= 0 &&
+             data.discount is number && data.discount >= 0 && data.discount <= data.subtotal &&
+             data.totalAmount is number && data.totalAmount >= 0 &&
+             data.amountPaid is number && data.amountPaid >= 0 && data.amountPaid <= data.totalAmount &&
+             data.creditBalance is number && data.creditBalance >= 0 &&
+             data.totalCost is number && data.totalCost >= 0 &&
+             data.status in ['VALIDEE', 'ANNULEE'] &&
+             isValidOptionalString(data, 'cancelReason', 300) &&
+             isValidOptionalString(data, 'cancelledBy', 128) &&
+             data.items is list && data.items.size() >= 1 && data.items.size() <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEmployee(data, orgId) {
+      return data.ownerUid == orgId &&
+             isValidMembers(data, orgId) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+             data.phone is string && data.phone.size() <= 40 &&
+             isValidOptionalString(data, 'linkedUid', 128) &&
+             data.boutiqueAccess in ['B1', 'B2', 'BOTH'] &&
+             data.active is bool &&
+             data.canSell is bool &&
+             data.canManageProducts is bool &&
+             data.canManagePurchases is bool &&
+             data.canManageExpenses is bool &&
+             data.canDoInventory is bool &&
+             data.canViewReports is bool &&
+             data.canTransfer is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSupplier(data, orgId) {
+      return data.ownerUid == orgId &&
+             isValidMembers(data, orgId) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
+             data.phone is string && data.phone.size() <= 40 &&
+             data.address is string && data.address.size() <= 250 &&
+             data.totalPurchased is number && data.totalPurchased >= 0 &&
+             data.totalPaid is number && data.totalPaid >= 0 &&
+             data.debtRemaining is number && data.debtRemaining >= 0 &&
+             isValidOptionalString(data, 'notes', 500) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPurchase(data, orgId) {
+      return data.ownerUid == orgId &&
+             isValidMembers(data, orgId) &&
+             data.supplierId is string && data.supplierId.size() <= 128 &&
+             data.supplierName is string && data.supplierName.size() >= 1 && data.supplierName.size() <= 140 &&
+             isBoutique(data.boutiqueId) &&
+             data.productId is string && data.productId.size() <= 128 &&
+             data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 160 &&
+             data.quantity is int && data.quantity >= 1 &&
+             data.unitCost is number && data.unitCost >= 0 &&
+             data.totalAmount is number && data.totalAmount >= 0 &&
+             data.amountPaid is number && data.amountPaid >= 0 && data.amountPaid <= data.totalAmount &&
+             data.status in ['VALIDEE', 'EN_ATTENTE'] &&
+             isValidOptionalString(data, 'notes', 500) &&
+             data.createdBy is string && data.createdBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidExpense(data, orgId) {
+      return data.ownerUid == orgId &&
+             isValidMembers(data, orgId) &&
+             data.boutiqueId in ['B1', 'B2', 'ALL'] &&
+             data.category in ['TRANSPORT', 'LOYER', 'ELECTRICITE', 'SALAIRES', 'ENTRETIEN', 'AUTRES'] &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 300 &&
+             data.amount is number && data.amount > 0 &&
+             data.dateLabel is string && data.dateLabel.size() <= 32 &&
+             data.createdBy is string && data.createdBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTransfer(data, orgId) {
+      return data.ownerUid == orgId &&
+             isValidMembers(data, orgId) &&
+             data.productId is string && data.productId.size() <= 128 &&
+             data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 160 &&
+             isValidOptionalString(data, 'barcode', 80) &&
+             isBoutique(data.fromBoutique) &&
+             isBoutique(data.toBoutique) &&
+             data.fromBoutique != data.toBoutique &&
+             data.quantity is int && data.quantity >= 1 &&
+             data.status in ['EN_ATTENTE', 'VALIDEE', 'REFUSEE'] &&
+             data.requestedBy is string && data.requestedBy.size() <= 128 &&
+             isValidOptionalString(data, 'validatedBy', 128) &&
+             isValidOptionalString(data, 'notes', 300) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidInventory(data, orgId) {
+      return data.ownerUid == orgId &&
+             isValidMembers(data, orgId) &&
+             isBoutique(data.boutiqueId) &&
+             data.productId is string && data.productId.size() <= 128 &&
+             data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 160 &&
+             data.systemQty is int && data.systemQty >= 0 &&
+             data.actualQty is int && data.actualQty >= 0 &&
+             data.variance is int &&
+             data.adjusted is bool &&
+             isValidOptionalString(data, 'notes', 300) &&
+             data.countedBy is string && data.countedBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidCustomerCredit(data, orgId) {
+      return data.ownerUid == orgId &&
+             isValidMembers(data, orgId) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.phone is string && data.phone.size() <= 40 &&
+             isBoutique(data.boutiqueId) &&
+             data.totalCredit is number && data.totalCredit >= 0 &&
+             data.totalPaid is number && data.totalPaid >= 0 &&
+             data.balance is number && data.balance >= 0 &&
+             isValidOptionalString(data, 'notes', 400) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditLog(data, orgId) {
+      return data.ownerUid == orgId &&
+             isValidMembers(data, orgId) &&
+             data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+             data.entityType is string && data.entityType.size() >= 1 && data.entityType.size() <= 60 &&
+             data.entityId is string && data.entityId.size() <= 128 &&
+             data.boutiqueId is string && data.boutiqueId.size() <= 20 &&
+             data.userUid == request.auth.uid &&
+             data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+             isValidOptionalString(data, 'oldValue', 500) &&
+             isValidOptionalString(data, 'newValue', 500) &&
+             data.details is string && data.details.size() <= 600 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidLoginEntry(data, orgId) {
+      return data.ownerUid == orgId &&
+             isValidMembers(data, orgId) &&
+             data.userUid == request.auth.uid &&
+             data.userEmail is string && data.userEmail.size() <= 200 &&
+             data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+             data.role in ['OWNER', 'EMPLOYEE'] &&
+             data.eventType in ['CONNEXION', 'DECONNEXION', 'AUTO_LOCK'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // === USER PROFILES ===
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'email', 'displayName', 'orgId', 'role', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'orgId', 'role', 'createdAt', 'updatedAt']) &&
+                       (incoming().role == 'OWNER' ? incoming().orgId == request.auth.uid : incoming().orgId is string) &&
+                       isValidUserProfile(incoming());
+      allow update: if isSignedIn() && isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // === ORGANIZATIONS ===
+    match /organizations/{orgId} {
+      allow get: if isSignedIn() && isValidId(orgId) && (isOrgOwner(orgId) || isMember(existing()));
+      allow list: if isSignedIn() && (resource.data.ownerUid == request.auth.uid || request.auth.uid in resource.data.memberUids);
+      allow create: if isOrgOwner(orgId) && isValidId(orgId) &&
+                       incoming().keys().hasAll(['ownerUid', 'businessName', 'boutique1Name', 'boutique2Name', 'currency', 'autoLogoutMinutes', 'memberUids', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'businessName', 'boutique1Name', 'boutique2Name', 'currency', 'ownerPinHash', 'ownerPinSalt', 'autoLogoutMinutes', 'memberUids', 'createdAt', 'updatedAt']) &&
+                       isValidOrg(incoming(), orgId);
+      allow update: if isOrgOwner(orgId) && isValidId(orgId) &&
+                       isValidOrg(incoming(), orgId) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'boutique1Name', 'boutique2Name', 'currency', 'ownerPinHash', 'ownerPinSalt', 'autoLogoutMinutes', 'memberUids', 'updatedAt']);
+      allow delete: if false;
+
+      // === PRODUCTS ===
+      match /products/{productId} {
+        allow get: if isSignedIn() && isValidId(productId) && (isOrgOwner(orgId) || isMember(existing()));
+        allow list: if isSignedIn() && (isOrgOwner(orgId) || request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(productId) &&
+                         (isOrgOwner(orgId) || isMember(incoming())) &&
+                         incoming().keys().hasAll(['ownerUid', 'memberUids', 'name', 'barcode', 'reference', 'category', 'purchasePrice', 'salePrice', 'minAllowedPrice', 'quantity', 'minStock', 'boutiqueId', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerUid', 'memberUids', 'name', 'barcode', 'reference', 'category', 'photoUri', 'purchasePrice', 'salePrice', 'minAllowedPrice', 'quantity', 'minStock', 'supplierId', 'supplierName', 'manufactureDate', 'expiryDate', 'boutiqueId', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+                         isValidProduct(incoming(), orgId);
+        allow update: if isSignedIn() && isValidId(productId) &&
+                         isValidProduct(incoming(), orgId) &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (isOrgOwner(orgId) || (isMember(existing()) && incoming().memberUids == existing().memberUids)) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'barcode', 'reference', 'category', 'photoUri', 'purchasePrice', 'salePrice', 'minAllowedPrice', 'quantity', 'minStock', 'supplierId', 'supplierName', 'manufactureDate', 'expiryDate', 'boutiqueId', 'memberUids', 'updatedBy', 'updatedAt']);
+        allow delete: if isOrgOwner(orgId) && isValidId(productId);
+      }
+
+      // === SALES (Validated sales immutable for employees; only Owner can cancel) ===
+      match /sales/{saleId} {
+        allow get: if isSignedIn() && isValidId(saleId) && (isOrgOwner(orgId) || isMember(existing()));
+        allow list: if isSignedIn() && (isOrgOwner(orgId) || request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(saleId) &&
+                         (isOrgOwner(orgId) || isMember(incoming())) &&
+                         incoming().status == 'VALIDEE' &&
+                         incoming().keys().hasAll(['ownerUid', 'memberUids', 'receiptNumber', 'boutiqueId', 'employeeUid', 'employeeName', 'paymentMethod', 'subtotal', 'discount', 'totalAmount', 'amountPaid', 'creditBalance', 'totalCost', 'status', 'items', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerUid', 'memberUids', 'receiptNumber', 'boutiqueId', 'employeeUid', 'employeeName', 'customerId', 'customerName', 'customerPhone', 'paymentMethod', 'subtotal', 'discount', 'totalAmount', 'amountPaid', 'creditBalance', 'totalCost', 'status', 'cancelReason', 'cancelledBy', 'items', 'createdAt', 'updatedAt']) &&
+                         isValidSale(incoming(), orgId);
+        allow update: if isOrgOwner(orgId) && isValidId(saleId) &&
+                         isValidSale(incoming(), orgId) &&
+                         existing().status == 'VALIDEE' &&
+                         incoming().status == 'ANNULEE' &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'cancelReason', 'cancelledBy', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // === EMPLOYEES (Owner manages accounts) ===
+      match /employees/{employeeId} {
+        allow get: if isSignedIn() && isValidId(employeeId) && (isOrgOwner(orgId) || isMember(existing()));
+        allow list: if isOrgOwner(orgId);
+        allow create: if isOrgOwner(orgId) && isValidId(employeeId) &&
+                         incoming().keys().hasAll(['ownerUid', 'memberUids', 'name', 'email', 'phone', 'boutiqueAccess', 'active', 'canSell', 'canManageProducts', 'canManagePurchases', 'canManageExpenses', 'canDoInventory', 'canViewReports', 'canTransfer', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerUid', 'memberUids', 'name', 'email', 'phone', 'linkedUid', 'boutiqueAccess', 'active', 'canSell', 'canManageProducts', 'canManagePurchases', 'canManageExpenses', 'canDoInventory', 'canViewReports', 'canTransfer', 'createdAt', 'updatedAt']) &&
+                         isValidEmployee(incoming(), orgId);
+        allow update: if isOrgOwner(orgId) && isValidId(employeeId) &&
+                         isValidEmployee(incoming(), orgId) &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'phone', 'linkedUid', 'boutiqueAccess', 'active', 'canSell', 'canManageProducts', 'canManagePurchases', 'canManageExpenses', 'canDoInventory', 'canViewReports', 'canTransfer', 'memberUids', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // === SUPPLIERS ===
+      match /suppliers/{supplierId} {
+        allow get: if isSignedIn() && isValidId(supplierId) && (isOrgOwner(orgId) || isMember(existing()));
+        allow list: if isSignedIn() && (isOrgOwner(orgId) || request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(supplierId) &&
+                         (isOrgOwner(orgId) || isMember(incoming())) &&
+                         incoming().keys().hasAll(['ownerUid', 'memberUids', 'name', 'phone', 'address', 'totalPurchased', 'totalPaid', 'debtRemaining', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerUid', 'memberUids', 'name', 'phone', 'address', 'totalPurchased', 'totalPaid', 'debtRemaining', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidSupplier(incoming(), orgId);
+        allow update: if isSignedIn() && isValidId(supplierId) &&
+                         isValidSupplier(incoming(), orgId) &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (isOrgOwner(orgId) || isMember(existing())) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'address', 'totalPurchased', 'totalPaid', 'debtRemaining', 'notes', 'memberUids', 'updatedAt']);
+        allow delete: if isOrgOwner(orgId) && isValidId(supplierId);
+      }
+
+      // === PURCHASES ===
+      match /purchases/{purchaseId} {
+        allow get: if isSignedIn() && isValidId(purchaseId) && (isOrgOwner(orgId) || isMember(existing()));
+        allow list: if isSignedIn() && (isOrgOwner(orgId) || request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(purchaseId) &&
+                         (isOrgOwner(orgId) || isMember(incoming())) &&
+                         incoming().keys().hasAll(['ownerUid', 'memberUids', 'supplierId', 'supplierName', 'boutiqueId', 'productId', 'productName', 'quantity', 'unitCost', 'totalAmount', 'amountPaid', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerUid', 'memberUids', 'supplierId', 'supplierName', 'boutiqueId', 'productId', 'productName', 'quantity', 'unitCost', 'totalAmount', 'amountPaid', 'status', 'notes', 'createdBy', 'createdAt', 'updatedAt']) &&
+                         isValidPurchase(incoming(), orgId);
+        allow update: if isOrgOwner(orgId) && isValidId(purchaseId) &&
+                         isValidPurchase(incoming(), orgId) &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['amountPaid', 'status', 'notes', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // === EXPENSES ===
+      match /expenses/{expenseId} {
+        allow get: if isSignedIn() && isValidId(expenseId) && (isOrgOwner(orgId) || isMember(existing()));
+        allow list: if isSignedIn() && (isOrgOwner(orgId) || request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(expenseId) &&
+                         (isOrgOwner(orgId) || isMember(incoming())) &&
+                         incoming().keys().hasAll(['ownerUid', 'memberUids', 'boutiqueId', 'category', 'description', 'amount', 'dateLabel', 'createdBy', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerUid', 'memberUids', 'boutiqueId', 'category', 'description', 'amount', 'dateLabel', 'createdBy', 'createdAt', 'updatedAt']) &&
+                         isValidExpense(incoming(), orgId);
+        allow update: if isOrgOwner(orgId) && isValidId(expenseId) &&
+                         isValidExpense(incoming(), orgId) &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['boutiqueId', 'category', 'description', 'amount', 'dateLabel', 'updatedAt']);
+        allow delete: if isOrgOwner(orgId) && isValidId(expenseId);
+      }
+
+      // === TRANSFERS ===
+      match /transfers/{transferId} {
+        allow get: if isSignedIn() && isValidId(transferId) && (isOrgOwner(orgId) || isMember(existing()));
+        allow list: if isSignedIn() && (isOrgOwner(orgId) || request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(transferId) &&
+                         (isOrgOwner(orgId) || isMember(incoming())) &&
+                         incoming().status == 'EN_ATTENTE' &&
+                         incoming().keys().hasAll(['ownerUid', 'memberUids', 'productId', 'productName', 'fromBoutique', 'toBoutique', 'quantity', 'status', 'requestedBy', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerUid', 'memberUids', 'productId', 'productName', 'barcode', 'fromBoutique', 'toBoutique', 'quantity', 'status', 'requestedBy', 'validatedBy', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidTransfer(incoming(), orgId);
+        allow update: if isOrgOwner(orgId) && isValidId(transferId) &&
+                         isValidTransfer(incoming(), orgId) &&
+                         existing().status == 'EN_ATTENTE' &&
+                         incoming().status in ['VALIDEE', 'REFUSEE'] &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'validatedBy', 'notes', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // === INVENTORIES (Append-only physical count records) ===
+      match /inventories/{inventoryId} {
+        allow get: if isSignedIn() && isValidId(inventoryId) && (isOrgOwner(orgId) || isMember(existing()));
+        allow list: if isSignedIn() && (isOrgOwner(orgId) || request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(inventoryId) &&
+                         (isOrgOwner(orgId) || isMember(incoming())) &&
+                         incoming().keys().hasAll(['ownerUid', 'memberUids', 'boutiqueId', 'productId', 'productName', 'systemQty', 'actualQty', 'variance', 'adjusted', 'countedBy', 'createdAt']) &&
+                         incoming().keys().hasOnly(['ownerUid', 'memberUids', 'boutiqueId', 'productId', 'productName', 'systemQty', 'actualQty', 'variance', 'adjusted', 'notes', 'countedBy', 'createdAt']) &&
+                         isValidInventory(incoming(), orgId);
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // === CUSTOMERS (Credits) ===
+      match /customers/{customerId} {
+        allow get: if isSignedIn() && isValidId(customerId) && (isOrgOwner(orgId) || isMember(existing()));
+        allow list: if isSignedIn() && (isOrgOwner(orgId) || request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(customerId) &&
+                         (isOrgOwner(orgId) || isMember(incoming())) &&
+                         incoming().keys().hasAll(['ownerUid', 'memberUids', 'name', 'phone', 'boutiqueId', 'totalCredit', 'totalPaid', 'balance', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerUid', 'memberUids', 'name', 'phone', 'boutiqueId', 'totalCredit', 'totalPaid', 'balance', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidCustomerCredit(incoming(), orgId);
+        allow update: if isSignedIn() && isValidId(customerId) &&
+                         isValidCustomerCredit(incoming(), orgId) &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (isOrgOwner(orgId) || isMember(existing())) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'totalCredit', 'totalPaid', 'balance', 'notes', 'memberUids', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // === AUDIT LOGS (Immutable append-only) ===
+      match /auditLogs/{logId} {
+        allow get: if isOrgOwner(orgId) && isValidId(logId);
+        allow list: if isOrgOwner(orgId);
+        allow create: if isSignedIn() && isValidId(logId) &&
+                         (isOrgOwner(orgId) || isMember(incoming())) &&
+                         incoming().keys().hasAll(['ownerUid', 'memberUids', 'action', 'entityType', 'entityId', 'boutiqueId', 'userUid', 'userName', 'details', 'createdAt']) &&
+                         incoming().keys().hasOnly(['ownerUid', 'memberUids', 'action', 'entityType', 'entityId', 'boutiqueId', 'userUid', 'userName', 'oldValue', 'newValue', 'details', 'createdAt']) &&
+                         isValidAuditLog(incoming(), orgId);
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // === LOGIN HISTORY (Immutable append-only) ===
+      match /loginHistory/{loginId} {
+        allow get: if isOrgOwner(orgId) && isValidId(loginId);
+        allow list: if isOrgOwner(orgId);
+        allow create: if isSignedIn() && isValidId(loginId) &&
+                         (isOrgOwner(orgId) || isMember(incoming())) &&
+                         incoming().keys().hasAll(['ownerUid', 'memberUids', 'userUid', 'userEmail', 'userName', 'role', 'eventType', 'createdAt']) &&
+                         incoming().keys().hasOnly(['ownerUid', 'memberUids', 'userUid', 'userEmail', 'userName', 'role', 'eventType', 'createdAt']) &&
+                         isValidLoginEntry(incoming(), orgId);
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}
